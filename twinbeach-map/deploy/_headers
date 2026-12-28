@@ -1,0 +1,22 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-xU7JfnNPSoaBLeQWsEqGoC4ZaWB2PBsx7qWD+1NJFfY=' 'sha256-HpP4/DGkpTA9Ywidr1oG31oyhw221Qtj5dgB3pL+MkY='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors *
+
+/
+  Cache-Control: private, no-cache, no-store
+
+/index.html
+  Cache-Control: private, no-cache, no-store
+
+/*.js
+  Cache-Control: private, max-age=31536000, immutable
+
+/*.bin
+  Cache-Control: private, max-age=31536000, immutable
+
+/favicon.svg
+  Cache-Control: public, max-age=86400
+
+/*.jpg
+  Cache-Control: public, max-age=31536000, immutable

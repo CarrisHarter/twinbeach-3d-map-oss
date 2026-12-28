@@ -1,0 +1,18 @@
+{
+  "name": "twinbeach-ukiyo-e-3d",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Interactive 3D Japanese Woodblock Print (Ukiyo-e) map prototype of Twin Beach Sanctuary on Pulau Sibu, Johor.",
+  "scripts": {
+    "fetch-dem": "node scripts/fetch-pulau-sibu-dem.mjs",
+    "build": "esbuild src/main.js --bundle --format=iife --minify --outfile=dist/bundle.js --target=es2020",
+    "dev": "esbuild src/main.js --bundle --format=iife --outfile=dist/bundle.js --target=es2020 --watch"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "pngjs": "^7.0.0"
+  }
+}

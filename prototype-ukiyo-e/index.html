@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Twin Beach Sanctuary — Live 3D Ukiyo-e Woodblock Map (Pulau Sibu)</title>
+<style>
+  :root {
+    --washi: #f4ecda;
+    --washi-dark: #e6d8b9;
+    --sumi: #171d22;
+    --prussian: #1d3d61;
+    --vermilion: #b8422a;
+    --vermilion-soft: #d45b3e;
+    --gold: #a87f39;
+    --border-ink: rgba(23, 29, 34, 0.32);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--prussian);
+    color: var(--sumi);
+    font-family: Georgia, "Times New Roman", "Palatino Linotype", serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #sceneRoot {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+  }
+  #sceneRoot canvas { display: block; width: 100%; height: 100%; outline: none; }
+
+  /* Subtle Washi paper fiber & woodblock print border overlay */
+  .washi-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 30;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(80,58,32,0.025) 0px, rgba(80,58,32,0.025) 1px, transparent 1px, transparent 3px),
+      repeating-linear-gradient(90deg, rgba(80,58,32,0.02) 0px, rgba(80,58,32,0.02) 1px, transparent 1px, transparent 5px),
+      radial-gradient(ellipse at center, transparent 62%, rgba(20, 26, 30, 0.24) 100%);
+    mix-blend-mode: multiply;
+    transition: opacity 0.25s ease;
+  }
+  body.no-grain .washi-overlay { opacity: 0.08; }
+  .print-frame {
+    position: fixed;
+    inset: 10px;
+    pointer-events: none;
+    z-index: 31;
+    border: 2px solid rgba(23, 29, 34, 0.42);
+    box-shadow: inset 0 0 0 3px rgba(244, 236, 218, 0.36);
+  }
+  body.embed-mode .print-frame { display: none; }
+  body.embed-mode .cartouche { padding: 8px 12px; }
+  body.embed-mode .cartouche .sub { display: none; }
+
+  /* Floating red hanko-seal POI Pins */
+  #pinLayer {
+    position: fixed;
+    inset: 0;
+    z-index: 12;
+    pointer-events: none;
+  }
+  .poi-pin {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: opacity 0.18s ease;
+    font-family: inherit;
+  }
+  .poi-seal {
+    width: 28px;
+    height: 28px;
+    border-radius: 5px;
+    background: var(--vermilion);
+    color: #fff6e8;
+    border: 1.5px solid #1b1411;
+    box-shadow: 0 3px 0 rgba(23, 29, 34, 0.52);
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+  .poi-label {
+    background: rgba(244, 236, 218, 0.94);
+    color: var(--sumi);
+    border: 1.2px solid var(--sumi);
+    border-radius: 3px;
+    padding: 2px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    box-shadow: 2px 2px 0 rgba(23, 29, 34, 0.35);
+    opacity: 0;
+    transform: translateX(-4px);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+  }
+  .poi-pin:hover .poi-seal,
+  .poi-pin.active .poi-seal {
+    transform: scale(1.16) translateY(-2px);
+    background: #d6492a;
+  }
+  .poi-pin:hover .poi-label,
+  .poi-pin.active .poi-label {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  body[data-mode="night"] .poi-label {
+    background: rgba(16, 30, 48, 0.92);
+    color: #f4ecda;
+    border-color: rgba(125, 244, 234, 0.6);
+  }
+
+  /* Woodblock Title Cartouche (top-left) */
+  .cartouche {
+    position: fixed;
+    top: 22px;
+    left: 22px;
+    z-index: 35;
+    background: rgba(244, 236, 218, 0.95);
+    border: 2px solid var(--sumi);
+    box-shadow: 4px 4px 0 rgba(23, 29, 34, 0.45);
+    padding: 12px 16px;
+    max-width: 300px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .hanko-mark {
+    writing-mode: vertical-rl;
+    background: var(--vermilion);
+    color: #fff6e8;
+    border: 1.5px solid var(--sumi);
+    padding: 6px 4px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    flex-shrink: 0;
+  }
+  .cartouche h1 {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.15;
+    color: var(--sumi);
+  }
+  .cartouche .edition {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--vermilion);
+    font-weight: 700;
+    margin-bottom: 2px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .cartouche .sub {
+    margin: 4px 0 0;
+    font-size: 11px;
+    color: #4b4337;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .back-link {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--prussian);
+    font-weight: 700;
+    text-decoration: none;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    border-bottom: 1px solid rgba(29,61,97,0.35);
+  }
+  .back-link:hover { color: var(--vermilion); border-color: var(--vermilion); }
+
+  /* Top-right Camera & Layer Toolbar */
+  .toolbar {
+    position: fixed;
+    top: 22px;
+    right: 22px;
+    z-index: 35;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .wb-btn {
+    background: rgba(244, 236, 218, 0.94);
+    color: var(--sumi);
+    border: 1.5px solid var(--sumi);
+    box-shadow: 2.5px 2.5px 0 rgba(23, 29, 34, 0.42);
+    padding: 6px 11px;
+    font-size: 11.5px;
+    font-weight: 700;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.12s ease;
+  }
+  .wb-btn:hover { background: #fff7e6; transform: translate(-1px, -1px); }
+  .wb-btn.active {
+    background: var(--sumi);
+    color: var(--washi);
+  }
+  .wb-btn.primary {
+    background: var(--vermilion);
+    color: #fff6e8;
+  }
+  .wb-btn.primary:hover { background: var(--vermilion-soft); }
+
+  /* Bottom Time-of-Day Edition Switcher */
+  .tod-bar {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 35;
+    display: inline-flex;
+    background: rgba(244, 236, 218, 0.95);
+    border: 2px solid var(--sumi);
+    box-shadow: 4px 4px 0 rgba(23, 29, 34, 0.45);
+    padding: 4px;
+    gap: 4px;
+  }
+  .tod-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--sumi);
+    padding: 7px 13px;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+  .tod-btn:hover { background: rgba(184, 66, 42, 0.12); }
+  .tod-btn.active {
+    background: var(--prussian);
+    color: var(--washi);
+    border-color: var(--sumi);
+  }
+  body[data-mode="sunrise"] .tod-btn.active { background: #c2593f; }
+  body[data-mode="sunset"] .tod-btn.active { background: #b8422a; }
+  body[data-mode="night"] .tod-btn.active { background: #0d1d34; color: #7df4ea; }
+
+  /* Slide-in POI Drawer */
+  .drawer {
+    position: fixed;
+    right: 22px;
+    bottom: 76px;
+    z-index: 38;
+    width: 320px;
+    max-width: calc(100vw - 44px);
+    background: rgba(244, 236, 218, 0.97);
+    border: 2px solid var(--sumi);
+    box-shadow: 5px 5px 0 rgba(23, 29, 34, 0.5);
+    padding: 16px 18px;
+    transform: translateY(20px);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.22s ease;
+  }
+  .drawer.open {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .drawer-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .drawer-seal {
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    background: var(--vermilion);
+    color: #fff6e8;
+    border: 1.5px solid var(--sumi);
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .drawer-cat {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--vermilion);
+    font-weight: 700;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .drawer-title {
+    margin: 2px 0 0;
+    font-size: 19px;
+    line-height: 1.2;
+    color: var(--sumi);
+  }
+  .drawer-close {
+    border: 1.5px solid var(--sumi);
+    background: transparent;
+    width: 26px;
+    height: 26px;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    color: var(--sumi);
+  }
+  .drawer-close:hover { background: var(--sumi); color: var(--washi); }
+  .drawer-desc {
+    margin: 0 0 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #2c2a26;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .drawer-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 12px;
+  }
+  .drawer-tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    background: rgba(29, 61, 97, 0.12);
+    border: 1px solid rgba(29, 61, 97, 0.28);
+    color: var(--prussian);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .drawer-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    top: 22px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-16px);
+    background: var(--sumi);
+    color: var(--washi);
+    border: 1.5px solid var(--washi);
+    padding: 8px 16px;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    z-index: 50;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s ease;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Subtle bottom-left hint */
+  .hint {
+    position: fixed;
+    bottom: 24px;
+    left: 22px;
+    z-index: 34;
+    font-size: 11px;
+    color: var(--washi);
+    background: rgba(23, 29, 34, 0.62);
+    border: 1px solid rgba(244, 236, 218, 0.35);
+    padding: 5px 10px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    backdrop-filter: blur(4px);
+  }
+
+  @media (max-width: 760px) {
+    .cartouche { top: 14px; left: 14px; max-width: 220px; padding: 8px 11px; }
+    .cartouche h1 { font-size: 14px; }
+    .cartouche .sub { display: none; }
+    .toolbar { top: 14px; right: 14px; max-width: 170px; }
+    .wb-btn { padding: 5px 8px; font-size: 10.5px; }
+    .hint { display: none; }
+    .tod-bar { bottom: 14px; }
+    .tod-btn { padding: 6px 9px; font-size: 11px; }
+    .drawer { left: 14px; right: 14px; bottom: 64px; width: auto; max-width: none; }
+  }
+</style>
+</head>
+<body data-mode="midday">
+
+<div id="sceneRoot"></div>
+<div id="pinLayer"></div>
+<div class="washi-overlay"></div>
+<div class="print-frame"></div>
+
+<!-- Top-Left Woodblock Cartouche -->
+<div class="cartouche">
+  <div class="hanko-mark">T·B</div>
+  <div>
+    <div class="edition">Ukiyo-e Woodblock Edition · 3D Map</div>
+    <h1>Twin Beach Sanctuary</h1>
+    <p class="sub">Real Pulau Sibu Besar terrain &middot; <span id="demMeta">Loading DEM…</span></p>
+    <a class="back-link" href="../index.html">&larr; Back to 20-Style Gallery</a>
+  </div>
+</div>
+
+<!-- Top-Right Camera & Layer Controls -->
+<div class="toolbar">
+  <div class="btn-group">
+    <button class="wb-btn primary" id="btnFocusHero">Focus Twin Beach (40 ac)</button>
+    <button class="wb-btn" id="btnFullIsland">Full Pulau Sibu</button>
+  </div>
+  <div class="btn-group">
+    <button class="wb-btn active" id="togPins" aria-pressed="true">Pins</button>
+    <button class="wb-btn active" id="togReefs" aria-pressed="true">Reefs</button>
+    <button class="wb-btn active" id="togContours" aria-pressed="true">Contours</button>
+    <button class="wb-btn active" id="togGrain" aria-pressed="true">Washi</button>
+  </div>
+</div>
+
+<!-- Bottom-Center Time-of-Day Edition Bar -->
+<div class="tod-bar" role="group" aria-label="Lighting editions">
+  <button class="tod-btn" data-mode-btn="sunrise">&#127749; Sunrise</button>
+  <button class="tod-btn active" data-mode-btn="midday">&#9728;&#65039; Midday</button>
+  <button class="tod-btn" data-mode-btn="sunset">&#127751; Sunset</button>
+  <button class="tod-btn" data-mode-btn="night">&#10024; Stargazing</button>
+</div>
+
+<!-- Hint -->
+<div class="hint">Drag to orbit &middot; Scroll to zoom &middot; Click any red map seal &middot; Keys 1&ndash;4 switch edition</div>
+
+<!-- POI Info Drawer -->
+<aside class="drawer" id="poiDrawer" aria-live="polite">
+  <div class="drawer-head">
+    <div style="display:flex;gap:10px;align-items:center;">
+      <div class="drawer-seal" id="drawerSeal">SR</div>
+      <div>
+        <div class="drawer-cat" id="drawerCat"></div>
+        <h2 class="drawer-title" id="drawerTitle"></h2>
+      </div>
+    </div>
+    <button class="drawer-close" id="drawerClose" aria-label="Close details">&times;</button>
+  </div>
+  <p class="drawer-desc" id="drawerDesc"></p>
+  <div class="drawer-tags" id="drawerTags"></div>
+  <div class="drawer-actions">
+    <button class="wb-btn" id="drawerLightBtn">View in Best Lighting</button>
+    <button class="wb-btn primary" id="drawerActionBtn">Explore / Book on Website &rarr;</button>
+  </div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script src="./dist/bundle.js"></script>
+</body>
+</html>

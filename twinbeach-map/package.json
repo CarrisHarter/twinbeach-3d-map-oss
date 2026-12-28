@@ -1,0 +1,25 @@
+{
+  "name": "twinbeach-sanctuary-3d-map",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Twin Beach Sanctuary (Pulau Sibu, Johor) — Studio Ghibli Hand-Painted Cel × Luxury Serif Editorial Plaques interactive 3D map.",
+  "scripts": {
+    "build": "node scripts/build-offline.mjs",
+    "build:review": "node scripts/build-offline.mjs --review",
+    "build:deploy": "node scripts/build-deploy.mjs",
+    "dev": "node scripts/build-offline.mjs --watch",
+    "correct:shorelines": "node scripts/correct-shorelines.mjs",
+    "test": "playwright test",
+    "test:data": "node --test tests/shorelines.test.mjs tests/locations.test.mjs",
+    "test:gate": "node tests/gate.mjs && node --test tests/labels.test.mjs",
+    "preview:dev": "node scripts/preview-dev.mjs",
+    "test:preview": "node --test tests/preview-dev.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.174.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "esbuild": "^0.25.0"
+  }
+}

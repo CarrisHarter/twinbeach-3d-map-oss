@@ -1,0 +1,10 @@
+node_modules/
+**/node_modules/
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+twinbeach-map/deploy/_meta.json
+twinbeach-map/test-results/
+twinbeach-map/playwright-report/

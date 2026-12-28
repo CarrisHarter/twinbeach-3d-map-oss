@@ -1,0 +1,2 @@
+# The streaming loader verifies these exact bytes before execution on every platform.
+deploy/app.*.js text eol=lf

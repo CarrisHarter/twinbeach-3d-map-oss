@@ -1,0 +1,10 @@
+<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+<defs><clipPath id="froot_20"><rect width="64" height="64" rx="14"/></clipPath></defs>
+<g clip-path="url(#froot_20)">
+<rect width="64" height="64" fill="#1f74bc"/>
+
+<ellipse cx="32" cy="40" rx="22" ry="13" fill="#3b7a57" stroke="#e9d7b5" stroke-width="2.5"/>
+<path d="M 32 10 C 24 10 18 16 18 24 C 18 33 32 46 32 46 C 32 46 46 33 46 24 C 46 16 40 10 32 10 Z" fill="#fbf8f1" stroke="#a88346" stroke-width="2"/>
+<circle cx="32" cy="23.5" r="5" fill="#c45b38"/>
+</g>
+</svg>

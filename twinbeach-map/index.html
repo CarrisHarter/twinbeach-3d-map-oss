@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+<title>Twin Beach Sanctuary — Interactive 3D Map · Pulau Sibu, Johor</title>
+<style>
+  :root {
+    --ivory: rgba(251, 248, 241, 0.95);
+    --ivory-solid: #fbf8f1;
+    --ink: #1b2527;
+    --muted: #5c6869;
+    --teal: #115159;
+    --gold: #74551e;
+    --coral: #c45b38;
+    --border: rgba(27, 37, 39, 0.2);
+    --shadow: 0 12px 34px rgba(10, 32, 38, 0.16);
+    --focus-ring: #a88346;
+  }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden;
+    background: #1f74bc; color: var(--ink);
+    overscroll-behavior: none;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .serif { font-family: Georgia, "Times New Roman", "Palatino Linotype", serif; }
+
+  #sceneRoot { position: fixed; inset: 0; z-index: 1; touch-action: none; }
+  #sceneRoot canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+
+  /* Nocturnal UI adaptation */
+  body[data-mode="night"] {
+    --ivory: rgba(14, 28, 48, 0.88);
+    --ivory-solid: #0f2036;
+    --ink: #f4efe4;
+    --muted: #a9b8c7;
+    --gold: #e2c27d;
+    --border: rgba(226, 206, 166, 0.34);
+    --focus-ring: #e2c27d;
+  }
+
+  /* Loading Veil */
+  .loading-veil {
+    position: fixed; inset: 0; z-index: 80; background: #f4efe4;
+    display: grid; place-items: center; text-align: center; color: #1b2527;
+    transition: opacity 0.65s ease;
+  }
+  .loading-veil.done { opacity: 0; pointer-events: none; }
+  .loading-veil h2 { margin: 0 0 4px; font-size: 22px; letter-spacing: 0.04em; }
+  .loading-veil p { margin: 0; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: #74551e; }
+
+  /* Subtle Editorial Brand Crest (top-left) */
+  .crest {
+    position: fixed; top: 22px; left: 24px; z-index: 30;
+    background: var(--ivory); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 11px 16px; box-shadow: var(--shadow);
+    transition: background 0.4s ease, color 0.4s ease;
+  }
+  .crest-eyebrow {
+    font-size: 9px; font-weight: 700; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--gold); margin-bottom: 2px;
+  }
+  .crest h1 {
+    margin: 0; font-size: 19px; font-weight: 400; letter-spacing: 0.015em; line-height: 1.15;
+  }
+  .crest-sub {
+    margin: 3px 0 0; font-size: 11px; color: var(--muted);
+  }
+  .crest-links {
+    margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--border);
+    display: flex; gap: 12px; font-size: 10.5px;
+  }
+  .crest-links a {
+    color: var(--muted); text-decoration: none; font-weight: 600; letter-spacing: 0.03em;
+  }
+  .crest-links a:hover { color: var(--gold); }
+  body.embed-mode .crest-links { display: none; }
+  body.embed-mode .crest { top: 14px; left: 14px; padding: 8px 12px; }
+  body.embed-mode .crest h1 { font-size: 16px; }
+
+  /* Subtle Top-Right Controls */
+  .controls {
+    position: fixed; top: 22px; right: 24px; z-index: 30;
+    display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 6px;
+    max-width: calc(100vw - 296px);
+  }
+  .ctrl-btn {
+    border: 1px solid var(--border); background: var(--ivory); color: var(--ink);
+    backdrop-filter: blur(10px); border-radius: 3px;
+    padding: 7px 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
+    text-transform: uppercase; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    white-space: nowrap;
+    transition: all 0.18s ease;
+  }
+  .ctrl-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .ctrl-btn.active { background: var(--teal); color: #fbf8f1; border-color: var(--teal); }
+  body[data-mode="night"] .ctrl-btn.active { background: #a88346; border-color: #a88346; color: #0b1626; }
+  .ctrl-btn.accent { background: var(--coral); color: #fff8f0; border-color: var(--coral); }
+  .ctrl-btn.accent:hover { background: #ad4b2b; color: #fff; }
+
+  /* Bottom-Center Floating Time-of-Day Scrubber */
+  .tod-dock {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 30;
+    display: inline-flex; align-items: center;
+    background: var(--ivory); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 99px;
+    padding: 4px; gap: 3px; box-shadow: var(--shadow);
+  }
+  .tod-btn {
+    border: 0; background: transparent; color: var(--muted);
+    padding: 7px 15px; border-radius: 99px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    cursor: pointer; white-space: nowrap; transition: all 0.2s ease;
+  }
+  .tod-btn:hover { color: var(--ink); }
+  .tod-btn.active { background: var(--ink); color: var(--ivory-solid); }
+
+  /* #04 Luxury Serif Editorial Plaques (Aman / Six Senses Aesthetic) */
+  #pinLayer { position: fixed; inset: 0; z-index: 15; pointer-events: none; }
+  .plaque-pin {
+    position: absolute; left: 0; top: 0;
+    display: inline-flex; flex-direction: column-reverse; align-items: center;
+    border: 0; background: transparent; padding: 0; cursor: pointer; pointer-events: auto;
+    touch-action: none;
+    transition: opacity 0.22s ease;
+  }
+  .plaque-pin.below { flex-direction: column; }
+  .plaque-pin.shifted {
+    display: flex; width: max-content; padding: 0; margin: 0;
+    overflow: visible;
+  }
+  .plaque-pin.shifted .plaque-anchor,
+  .plaque-pin.shifted .plaque-tick {
+    position: absolute;
+  }
+  .plaque-pin.shifted .plaque-card {
+    transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .plaque-pin:not([aria-hidden="true"]) {
+    pointer-events: none !important;
+  }
+  .plaque-pin:not([aria-hidden="true"]) > * {
+    pointer-events: auto;
+    touch-action: none;
+  }
+  #drawerCtaBtn[hidden] { display: none; }
+  .plaque-anchor {
+    position: relative; z-index: 2;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--ac, #a88346);
+    border: 2px solid #fbf8f1;
+    box-shadow: 0 2px 8px rgba(10, 26, 30, 0.45);
+    transition: transform 0.16s ease;
+  }
+  .plaque-anchor::after {
+    content: ""; position: absolute; inset: -4px; border-radius: 50%;
+  }
+  .plaque-leader {
+    display: none; position: absolute; left: 0; top: 0;
+    width: 1px; height: 1px; overflow: visible;
+    pointer-events: none; z-index: 1;
+  }
+  .plaque-pin.has-leader .plaque-leader { display: block; }
+  .plaque-tick {
+    width: 1px; height: 11px; background: rgba(251, 248, 241, 0.85);
+    box-shadow: 0 0 2px rgba(0,0,0,0.45);
+  }
+  .plaque-card {
+    display: inline-flex; flex-direction: column; align-items: center; text-align: center;
+    background: var(--ivory); backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 2px;
+    padding: 5px 11px 6px; box-shadow: 0 6px 20px rgba(12, 32, 38, 0.18);
+    transition: all 0.18s ease;
+  }
+  .plaque-eyebrow {
+    font-size: 7.5px; font-weight: 700; letter-spacing: 0.18em;
+    text-transform: uppercase; color: var(--gold); line-height: 1.1; white-space: nowrap;
+  }
+  .plaque-title {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 12.5px; font-weight: 400; color: var(--ink);
+    line-height: 1.25; white-space: nowrap; margin-top: 1px;
+  }
+
+  /* Auto-decluttered collapsed plaques gracefully shrink to refined dots */
+  .plaque-pin.collapsed .plaque-card,
+  .plaque-pin.collapsed .plaque-tick {
+    display: none;
+  }
+  .plaque-pin.collapsed:hover .plaque-card,
+  .plaque-pin.collapsed:hover .plaque-tick,
+  .plaque-pin.collapsed:focus-visible .plaque-card,
+  .plaque-pin.collapsed:focus-visible .plaque-tick {
+    display: inline-flex;
+  }
+  .plaque-pin:hover, .plaque-pin:focus-visible, .plaque-pin.active { z-index: 260 !important; }
+  .plaque-pin:focus-visible { outline: none; }
+  .plaque-pin:hover .plaque-anchor,
+  .plaque-pin:focus-visible .plaque-anchor,
+  .plaque-pin.active .plaque-anchor { transform: scale(1.3); }
+  .plaque-pin:hover .plaque-card,
+  .plaque-pin:focus-visible .plaque-card,
+  .plaque-pin.active .plaque-card {
+    border-color: var(--gold);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px rgba(10, 26, 30, 0.28);
+  }
+  .plaque-pin:focus-visible .plaque-card {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .plaque-pin:focus-visible .plaque-anchor {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* Visible keyboard focus states */
+  .ctrl-btn:focus-visible,
+  .tod-btn:focus-visible,
+  .drawer-close:focus-visible,
+  .tour-btn:focus-visible,
+  .location-item:focus-visible,
+  .drawer-all-btn:focus-visible,
+  .crest-links a:focus-visible,
+  .drawer-title:focus-visible,
+  .locations-title:focus-visible,
+  .info-btn:focus-visible,
+  .info-title:focus-visible,
+  .info-link:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* Subtle (i) Attribution Trigger & Floating Editorial Popover */
+  .info-btn {
+    position: fixed; bottom: 22px; right: 24px; z-index: 32;
+    width: 34px; height: 34px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--border); background: var(--ivory); color: var(--muted);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+    font-size: 14px; font-style: italic; font-weight: 700; line-height: 1;
+    cursor: pointer; transition: all 0.18s ease;
+  }
+  .info-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .info-btn.active { background: var(--teal); color: #fbf8f1; border-color: var(--teal); }
+  body[data-mode="night"] .info-btn.active { background: #a88346; border-color: #a88346; color: #0b1626; }
+
+  .info-panel {
+    position: fixed; right: 24px; bottom: 68px; z-index: 38; width: 332px;
+    max-width: calc(100vw - 32px);
+    /* Leave space for the toolbar above and the time selector below. */
+    max-height: calc(100dvh - 68px - 68px);
+    overflow-y: auto;
+    background: var(--ivory); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 4px;
+    box-shadow: var(--shadow); padding: 18px 20px;
+    transform: translateY(10px); opacity: 0; pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .info-panel.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+  .info-panel[hidden] { display: none; }
+  .info-header {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    padding-bottom: 12px; border-bottom: 1px solid var(--border);
+  }
+  .info-eyebrow {
+    font-size: 9px; font-weight: 700; letter-spacing: 0.18em;
+    text-transform: uppercase; color: var(--gold);
+  }
+  .info-title { margin: 2px 0 0; font-size: 20px; font-weight: 400; line-height: 1.15; }
+  .info-intro { margin: 12px 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+  .info-credits { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+  .info-credit-row dt {
+    font-size: 9px; font-weight: 700; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--gold); margin-bottom: 2px;
+  }
+  .info-credit-row dd { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink); }
+  .info-credit-org { color: var(--muted); }
+  .info-link {
+    color: var(--ink); text-decoration: underline;
+    text-decoration-color: var(--gold); text-underline-offset: 3px;
+    font-weight: 500; transition: color 0.16s ease;
+  }
+  .info-link:hover { color: var(--gold); }
+  .info-disclaimer {
+    margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--border);
+    font-size: 11px; color: var(--muted); line-height: 1.45;
+  }
+
+  /* All Locations Directory Panel */
+  .locations-panel {
+    position: fixed; top: 72px; right: 24px; z-index: 36; width: 332px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - 156px);
+    display: flex; flex-direction: column;
+    background: var(--ivory); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 4px;
+    box-shadow: var(--shadow); padding: 18px 20px;
+    transform: translateY(-8px); opacity: 0; pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+  .locations-panel.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+  .locations-panel[hidden] { display: none; }
+  .locations-header {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .locations-eyebrow {
+    font-size: 9px; font-weight: 700; letter-spacing: 0.18em;
+    text-transform: uppercase; color: var(--gold);
+  }
+  .locations-title {
+    margin: 2px 0 0; font-size: 21px; font-weight: 400; line-height: 1.15;
+  }
+  .locations-body {
+    overflow-y: auto; padding: 12px 2px 2px; margin: 0 -2px -2px;
+    display: flex; flex-direction: column; gap: 14px;
+    overscroll-behavior: contain;
+  }
+  .locations-group-title {
+    margin: 0 0 6px;
+    font-size: 9.5px; font-weight: 700; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--gold);
+  }
+  .locations-items {
+    list-style: none; margin: 0; padding: 0;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .location-item {
+    width: 100%; display: flex; align-items: center; gap: 10px;
+    text-align: left; cursor: pointer;
+    background: transparent; color: var(--ink);
+    border: 1px solid var(--border); border-radius: 3px;
+    padding: 8px 10px;
+    transition: background 0.16s ease, border-color 0.16s ease;
+  }
+  .location-item:hover {
+    border-color: var(--gold);
+    background: rgba(168, 131, 70, 0.08);
+  }
+  .location-item.active {
+    border-color: var(--teal);
+    background: rgba(17, 81, 89, 0.1);
+  }
+  body[data-mode="night"] .location-item:hover {
+    background: rgba(226, 194, 125, 0.12);
+  }
+  body[data-mode="night"] .location-item.active {
+    border-color: #a88346;
+    background: rgba(168, 131, 70, 0.22);
+  }
+  .location-item-icon {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 1px solid var(--ac, var(--gold));
+    color: var(--ac, var(--gold));
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .location-item-icon svg { width: 14px; height: 14px; }
+  .location-item-text {
+    display: flex; flex-direction: column; min-width: 0;
+  }
+  .location-item-name {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 13.5px; line-height: 1.25; color: var(--ink);
+  }
+  .location-item-eyebrow {
+    font-size: 9.5px; font-weight: 600; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--muted); line-height: 1.2;
+    margin-top: 1px;
+  }
+
+  /* Slide-In Luxury Concierge Drawer */
+  .drawer {
+    position: fixed; right: 24px; bottom: 82px; z-index: 35; width: 332px;
+    max-width: calc(100vw - 32px);
+    background: var(--ivory); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 4px;
+    box-shadow: var(--shadow); padding: 20px 22px;
+    max-height: calc(100dvh - 154px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateY(18px); opacity: 0; pointer-events: none;
+    transition: all 0.26s ease;
+  }
+  .drawer.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+  .drawer[hidden] { display: none; }
+  .drawer-top {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    margin-bottom: 12px;
+  }
+  .drawer-icon {
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid var(--gold); display: grid; place-items: center; flex-shrink: 0;
+  }
+  .drawer-icon svg { width: 17px; height: 17px; }
+  .drawer-eyebrow {
+    font-size: 9px; font-weight: 700; letter-spacing: 0.18em;
+    text-transform: uppercase; color: var(--gold);
+  }
+  .drawer-title { margin: 2px 0 0; font-size: 22px; font-weight: 400; line-height: 1.15; }
+  .drawer-close {
+    border: 0; background: transparent; color: var(--muted);
+    font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 4px;
+  }
+  .drawer-close:hover { color: var(--ink); }
+  .drawer-desc { margin: 0 0 12px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  .drawer-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .tag {
+    font-size: 9.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 3px 8px; border: 1px solid var(--border); color: var(--ink);
+  }
+  .drawer-tour {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+  .tour-btn {
+    border: 0; background: transparent; color: var(--ink);
+    font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    cursor: pointer; padding: 4px 2px;
+  }
+  .tour-btn:hover { color: var(--gold); }
+  .tour-step { font-size: 10.5px; color: var(--muted); font-family: Georgia, serif; }
+  .drawer-actions { display: flex; flex-direction: column; gap: 7px; }
+  .drawer-all-btn {
+    margin-top: 9px; width: 100%;
+    border: 0; border-top: 1px solid var(--border);
+    background: transparent; color: var(--muted);
+    padding: 9px 4px 2px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    cursor: pointer; text-align: center;
+    transition: color 0.16s ease;
+  }
+  .drawer-all-btn:hover { color: var(--gold); }
+
+  /* Switch gold text and its background together when lighting changes. */
+  .crest, .ctrl-btn, .plaque-card, .info-btn, .info-link, .drawer, .drawer-all-btn {
+    transition-property: border-color, box-shadow, transform, opacity;
+  }
+
+  .hint {
+    position: fixed; bottom: 26px; left: 24px; z-index: 25;
+    font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+    line-height: 1.45;
+    color: rgba(251, 248, 241, 0.88);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+  }
+  .hint-sep { display: inline; }
+
+  .toast {
+    position: fixed; top: 24px; left: 50%; transform: translateX(-50%) translateY(-16px);
+    background: var(--ink); color: var(--ivory-solid);
+    padding: 8px 18px; border-radius: 99px; font-size: 11.5px; font-weight: 600;
+    z-index: 60; opacity: 0; pointer-events: none; transition: all 0.22s ease;
+    letter-spacing: 0.04em;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .mobile-hint {
+    display: none;
+    position: fixed;
+    left: 50%;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 26;
+    background: rgba(14, 28, 38, 0.72);
+    color: #fbf8f1;
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(251, 248, 241, 0.25);
+    border-radius: 99px;
+    padding: 6px 14px;
+    width: max-content;
+    max-width: calc(100vw - 20px);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    line-height: 1.35;
+    text-align: center;
+    white-space: normal;
+    pointer-events: none;
+    transition: opacity 0.45s ease;
+  }
+  .mobile-hint.dismissed { opacity: 0; }
+
+  .hide-xs { display: inline; }
+  @media (max-width: 1180px) {
+    .hint { bottom: 18px; }
+    .hint-sep { display: block; height: 0; overflow: hidden; }
+  }
+  @media (max-width: 1120px) {
+    .hide-xs { display: none; }
+    .controls {
+      gap: 5px;
+      max-width: calc(100vw - 280px);
+    }
+    .ctrl-btn {
+      padding: 7px 9px;
+      font-size: 10.5px;
+      letter-spacing: 0.05em;
+    }
+  }
+  @media (max-width: 900px) {
+    .hint { display: none; }
+    .info-panel { max-height: calc(100dvh - 68px - 108px); }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, auto));
+      gap: 5px;
+      max-width: calc(100vw - 260px);
+    }
+    .locations-panel {
+      top: 108px;
+      max-height: calc(100dvh - 192px);
+    }
+    .drawer {
+      max-height: calc(100dvh - 190px);
+    }
+  }
+  @media (max-width: 780px) {
+    .hide-xs { display: none; }
+    .crest,
+    body.embed-mode .crest {
+      top: calc(10px + env(safe-area-inset-top));
+      left: 12px;
+      right: auto;
+      padding: 7px 12px;
+      max-width: calc(100vw - 68px);
+    }
+    .info-btn {
+      top: calc(14px + env(safe-area-inset-top));
+      bottom: auto;
+      right: 12px;
+      width: 36px;
+      height: 36px;
+    }
+    .info-panel {
+      left: 10px;
+      right: 10px;
+      bottom: calc(62px + env(safe-area-inset-bottom));
+      width: auto;
+      max-width: none;
+      max-height: min(54dvh, calc(100dvh - 150px - 62px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+      border-radius: 10px;
+      padding: 15px 16px;
+    }
+    .info-title { font-size: 19px; }
+    .crest-eyebrow { font-size: 8px; letter-spacing: 0.16em; }
+    .crest h1 { font-size: 16px; }
+    .crest-sub { display: none; }
+    .crest-links, .hint { display: none; }
+
+    .controls {
+      top: calc(64px + env(safe-area-inset-top));
+      left: 12px;
+      right: 12px;
+      max-width: none;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .ctrl-btn {
+      min-width: 0;
+      min-height: 36px;
+      padding: 6px 6px;
+      font-size: 9.5px;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      text-align: center;
+    }
+    #btnHero {
+      padding: 4px 6px;
+      line-height: 1.1;
+      white-space: normal;
+      text-wrap: balance;
+    }
+
+    .plaque-pin { padding: 10px; margin-bottom: -10px; }
+    .plaque-card { padding: 4px 8px 5px; }
+    .plaque-eyebrow { font-size: 8px; letter-spacing: 0.14em; }
+    .plaque-title { font-size: 12px; }
+    .plaque-anchor { width: 11px; height: 11px; }
+
+    .mobile-hint { display: block; }
+
+    .tod-dock {
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      width: calc(100vw - 20px);
+      max-width: 390px;
+      justify-content: space-between;
+      padding: 4px;
+      gap: 2px;
+    }
+    .tod-btn {
+      flex: 1 1 0;
+      min-height: 36px;
+      padding: 7px 4px;
+      font-size: 9.5px;
+      letter-spacing: 0.04em;
+      text-align: center;
+    }
+
+    .locations-panel {
+      left: 10px;
+      right: 10px;
+      top: auto;
+      bottom: calc(62px + env(safe-area-inset-bottom));
+      width: auto;
+      max-width: none;
+      max-height: min(54dvh, calc(100dvh - 211px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .locations-title { font-size: 19px; }
+    .location-item { min-height: 44px; }
+
+    .drawer {
+      right: 10px;
+      left: 10px;
+      bottom: calc(62px + env(safe-area-inset-bottom));
+      width: auto;
+      max-width: none;
+      max-height: min(44dvh, calc(100dvh - 211px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+      overflow-y: auto;
+      padding: 14px 16px;
+      border-radius: 10px;
+    }
+    .drawer-top { margin-bottom: 8px; }
+    .drawer-title { font-size: 19px; }
+    .drawer-desc { font-size: 12.5px; line-height: 1.48; margin-bottom: 10px; }
+    .drawer-tags { margin-bottom: 10px; gap: 5px; }
+    .drawer-tour { padding: 8px 0; margin-bottom: 10px; }
+    .drawer-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .drawer-actions .ctrl-btn {
+      white-space: normal;
+      line-height: 1.25;
+      padding: 8px 6px;
+      font-size: 9.5px;
+    }
+  }
+  @media (max-width: 1024px), (pointer: coarse) {
+    .plaque-eyebrow { font-size: 10px; letter-spacing: 0.1em; }
+    .crest-eyebrow { font-size: 10px; letter-spacing: 0.12em; }
+  }
+  @media (max-width: 780px) {
+    .ctrl-btn, .tod-btn { font-size: 10px; letter-spacing: 0.02em; }
+    .ctrl-btn { padding: 6px 4px; }
+    .drawer-actions .ctrl-btn { font-size: 10px; }
+    .plaque-card { padding: 4px 9px 5px; }
+  }
+  @media (max-width: 900px) and (max-height: 360px) {
+    .crest,
+    body.embed-mode .crest {
+      top: calc(6px + env(safe-area-inset-top));
+      left: calc(8px + env(safe-area-inset-left));
+      right: auto;
+      padding: 4px 10px;
+      max-width: calc(100vw - 60px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    }
+    .crest-eyebrow { font-size: 9.5px; letter-spacing: 0.12em; line-height: 1.05; margin-bottom: 1px; }
+    .crest h1,
+    body.embed-mode .crest h1 { font-size: 13px; line-height: 1.1; white-space: nowrap; }
+    .crest-sub, .crest-links, .hint { display: none; }
+
+    .info-btn {
+      top: calc(6px + env(safe-area-inset-top));
+      bottom: auto;
+      right: calc(8px + env(safe-area-inset-right));
+      width: 36px;
+      height: 36px;
+    }
+
+    .controls {
+      top: calc(46px + env(safe-area-inset-top));
+      left: calc(8px + env(safe-area-inset-left));
+      right: calc(8px + env(safe-area-inset-right));
+      max-width: none;
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 4px;
+    }
+    .ctrl-btn {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 36px;
+      padding: 4px 5px;
+      font-size: 9.5px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      text-align: center;
+    }
+    #btnHero {
+      flex: 1.15 1 auto;
+      padding: 3px 5px;
+      line-height: 1.1;
+      white-space: normal;
+      text-wrap: balance;
+    }
+
+    .tod-dock {
+      bottom: calc(6px + env(safe-area-inset-bottom));
+      width: auto;
+      max-width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
+      padding: 3px;
+      gap: 2px;
+    }
+    .tod-btn {
+      flex: 1 1 auto;
+      min-height: 36px;
+      padding: 6px 11px;
+      font-size: 10px;
+      letter-spacing: 0.03em;
+      text-align: center;
+    }
+
+    .mobile-hint {
+      display: block;
+      bottom: calc(54px + env(safe-area-inset-bottom));
+      padding: 3px 10px;
+      font-size: 10px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .info-panel,
+    .locations-panel,
+    .drawer {
+      left: auto;
+      right: calc(8px + env(safe-area-inset-right));
+      top: auto;
+      bottom: calc(54px + env(safe-area-inset-bottom));
+      width: min(340px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+      max-width: none;
+      max-height: calc(100dvh - 140px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+    .locations-header { padding-bottom: 6px; }
+    .locations-title { font-size: 17px; }
+    .locations-body { padding-top: 6px; }
+    .info-header { padding-bottom: 6px; }
+    .info-title { font-size: 17px; }
+    .drawer-top { margin-bottom: 6px; }
+    .drawer-title { font-size: 17px; }
+    .drawer-desc { font-size: 12px; line-height: 1.4; margin-bottom: 8px; }
+    .drawer-tags { margin-bottom: 8px; }
+    .drawer-tour { padding: 6px 0; margin-bottom: 8px; }
+  }
+  @media (max-width: 519px) and (max-height: 360px) {
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .ctrl-btn {
+      padding: 4px 4px;
+      font-size: 10px;
+      letter-spacing: 0.01em;
+    }
+    #btnHero {
+      padding: 3px 4px;
+      line-height: 1.08;
+    }
+    .tod-btn {
+      padding: 6px 6px;
+    }
+    .mobile-hint {
+      white-space: normal;
+      border-radius: 14px;
+      padding: 3px 10px;
+      max-width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    }
+    /* The drawer can displace a beach. Don't fade a stale dot or a newly restored target. */
+    .plaque-pin[data-poi-id="sunrise-beach"],
+    .plaque-pin[data-poi-id="sunset-beach"] { transition: none; }
+    .info-panel,
+    .locations-panel,
+    .drawer {
+      max-height: calc(100dvh - 190px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    }
+  }
+  @media (min-width: 632px) and (max-width: 900px) and (max-height: 360px) {
+    .crest,
+    body.embed-mode .crest {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      height: 36px;
+      padding: 3px 7px;
+      width: 146px;
+    }
+    .crest h1,
+    body.embed-mode .crest h1 { font-size: 12px; }
+    .controls {
+      top: calc(6px + env(safe-area-inset-top));
+      left: calc(158px + env(safe-area-inset-left));
+      right: calc(48px + env(safe-area-inset-right));
+      gap: 3px;
+    }
+    .ctrl-btn {
+      flex: 1 0 auto;
+      padding: 4px 5px;
+      letter-spacing: 0.01em;
+    }
+    #btnHero {
+      flex: 0 0 72px;
+      padding: 3px 4px;
+    }
+    .info-panel,
+    .locations-panel,
+    .drawer {
+      max-height: calc(100dvh - 102px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    }
+  }
+  @media (max-width: 900px) and (max-height: 300px) {
+    .mobile-hint { display: none; }
+  }
+
+  /* Reduced motion comfort */
+  @media (prefers-reduced-motion: reduce) {
+    html, body, *, *::before, *::after {
+      transition-duration: 0.001ms !important;
+      animation-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+  body.reduced-motion,
+  body.reduced-motion *,
+  body.reduced-motion *::before,
+  body.reduced-motion *::after {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  #loadingVeil[hidden], #downloads[hidden], #appRow[hidden], #mapFallback[hidden], #mapUI[hidden] { display: none; }
+  #downloads { margin: 20px auto 0; width: min(300px, 86vw); text-align: left; font-size: 13px; }
+  #downloads label { display: block; margin-top: 12px; }
+  #downloads span { float: right; font-variant-numeric: tabular-nums; }
+  #downloads progress { width: 100%; display: block; height: 10px; margin-top: 3px; accent-color: #147472; }
+  #mapFallback {
+    position: fixed; inset: 0; overflow: auto; padding: clamp(8px, 3vh, 28px) 10px;
+    background: #e7f1ea; color: #153c40; text-align: center; display: grid; place-items: safe center;
+  }
+  .preview { width: min(100%, 620px); background: #fffaf0; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 28px #103e481a; }
+  .preview svg { width: 100%; display: block; background: #a5dedb; }
+  .preview h2 { margin: 12px 6px 4px; font-size: clamp(18px, 4vw, 26px); }
+  .preview p { margin: 6px 12px; font-size: 14px; line-height: 1.4; }
+  #retryMap { margin: 6px; background: #0a565c; color: white; font: inherit; font-weight: bold; min-height: 44px; border: none; padding: 8px 22px; border-radius: 6px; cursor: pointer; }
+  .preview details { padding: 4px 15px 12px; font-size: 13px; }
+  .preview summary { cursor: pointer; padding: 8px; }
+  .preview .info-credits { text-align: left; }
+  @media (max-height: 400px) and (max-width: 479px) {
+    #mapFallback { padding: 4px 8px; }
+    .preview svg { height: min(49vh, 175px); }
+    .preview h2 { margin: 6px 0 0; }
+    .preview p, #retryMap { margin: 4px 0; }
+    .preview details { padding-block: 0 4px; }
+  }
+  @media (max-height: 370px) and (min-width: 480px) {
+    .preview { display: grid; grid-template-columns: 50% 50%; align-items: center; }
+    .preview details { grid-column: 1/-1; }
+  }
+</style>
+</head>
+<body data-mode="midday">
+
+<div class="loading-veil" id="loadingVeil">
+  <div>
+    <h2 class="serif">Twin Beach Sanctuary</h2>
+    <p>Pulau Sibu &middot; Preparing Island Map</p>
+    <div id="downloads" hidden>
+      <label id="appRow">Map <span id="mapProgressValue"></span><progress id="mapProgress" max="100"></progress></label>
+      <label>Terrain <span id="terrainProgressValue"></span><progress id="terrainProgress" max="100"></progress></label>
+    </div>
+  </div>
+</div>
+
+<section id="mapFallback" aria-labelledby="previewTitle" hidden>
+  <div class="preview">
+    <!-- Simplified local DEM shoreline in grid coordinates, north up. -->
+    <svg viewBox="0 0 300 182" role="img" aria-label="Pulau Sibu. Sunset Beach lies on the west coast, opposite Sunrise Beach on the east.">
+      <defs>
+        <linearGradient id="shallow" x2=".3" y2="1">
+          <stop stop-color="#b4ebe3"/><stop offset="1" stop-color="#70c6cb"/>
+        </linearGradient>
+        <path id="coast" d="M68 25 74 25 80 28 80 30 90 33 91 38 95 42 95 51 93 53 93 55 97 57 95 64 105 68 103 76 107 81 120 83 118 89 126 102 131 105 140 105 140 111 144 116 153 122 155 126 168 137 169 149 184 165 182 172 176 176 172 171 164 169 160 161 151 162 138 155 129 155 125 161 118 162 114 168 108 169 104 167 103 154 114 146 117 138 116 125 117 119 121 114 118 108 117 99 110 93 88 89 84 83 79 84 79 89 74 87 71 76 53 71 51 66 44 61 41 52 38 51 35 53 33 50 33 42 35 39 70 38 71 34 66 30Z"/>
+      </defs>
+      <path fill="url(#shallow)" d="M0 0H300V182H0Z"/>
+      <g transform="translate(29 -10)" stroke-linejoin="round">
+        <use href="#coast" stroke="#cff5df" stroke-width="11" />
+        <use href="#coast" fill="#5f9d65" stroke="#ffeaac" stroke-width="4" paint-order="stroke"/>
+        <path fill="#36765b" d="M55 50 78 42 86 53 85 65 99 75 83 73 72 66 61 67Z M129 119 141 124 157 142 148 145 135 138 126 142Z"/>
+        <path fill="none" stroke="#225867" stroke-width="1.2" d="M117 101 93 116H72M124 95 151 72H169"/>
+        <g fill="#c8572c" stroke="white" stroke-width="1.4"><circle cx="117" cy="101" r="3.4"/><circle cx="124" cy="95" r="3.4"/></g>
+      </g>
+      <g fill="#fffaf0"><rect x="7" y="95" width="101" height="23" rx="4"/><rect x="191" y="51" width="102" height="23" rx="4"/></g>
+      <g fill="#163e46" text-anchor="middle" font-size="12" font-weight="bold">
+        <text x="58" y="110">Sunset Beach</text><text x="242" y="66">Sunrise Beach</text>
+        <text x="218" y="28" font-size="10" letter-spacing="1.5">PULAU SIBU</text>
+      </g>
+    </svg>
+    <div>
+      <h2 id="previewTitle" class="serif">Twin Beach Sanctuary</h2>
+      <p role="status">The 3D map is unavailable.</p>
+      <button type="button" id="retryMap">Retry 3D map</button>
+    </div>
+    <details><summary>Map credits and data</summary></details>
+  </div>
+</section>
+
+<div id="mapUI">
+<div id="sceneRoot" role="img" aria-label="Interactive 3D map of Twin Beach Sanctuary on Pulau Sibu. Use the All Locations button for a full keyboard and screen-reader directory."></div>
+<div id="pinLayer"></div>
+<div class="sr-only" id="srStatus" aria-live="polite" aria-atomic="true"></div>
+
+<header class="crest">
+  <div class="crest-eyebrow">Pulau Sibu &middot; Johor</div>
+  <h1 class="serif">Twin Beach Sanctuary</h1>
+  <p class="crest-sub" id="editionSubtitle">Summer Lagoon Clarity</p>
+  <div class="crest-links">
+    <a href="../studio-3d/index.html">&larr; 20-Style Studio</a>
+    <a href="../index.html">Research Gallery</a>
+  </div>
+</header>
+
+<nav class="controls" aria-label="Map controls">
+  <button class="ctrl-btn accent" type="button" id="btnHero" title="Zoom to Twin Beach Sanctuary (40 acres)">Zoom to Twin Beach</button>
+  <button class="ctrl-btn" type="button" id="btnIsland">Full Island</button>
+  <button class="ctrl-btn" type="button" id="btnTour">Guided Tour</button>
+  <button class="ctrl-btn" type="button" id="btnLocations" aria-expanded="false" aria-controls="locationsPanel">All Locations</button>
+  <button class="ctrl-btn active" type="button" id="btnReefs" aria-pressed="true">Reefs</button>
+  <button class="ctrl-btn active" type="button" id="btnLabels" aria-pressed="true">Labels</button>
+</nav>
+
+<div class="hint">Drag to orbit &middot; Scroll to zoom<span class="hint-sep"> &middot; </span>Keys 1&ndash;4 lighting</div>
+<div class="mobile-hint" id="mobileHint">Drag to pan &middot; Two-finger drag to orbit &middot; Pinch to zoom &middot; Tap a label</div>
+
+<div class="tod-dock" role="group" aria-label="Time of day">
+  <button class="tod-btn" type="button" data-mode-btn="sunrise" aria-pressed="false">Sunrise</button>
+  <button class="tod-btn active" type="button" data-mode-btn="midday" aria-pressed="true">Midday</button>
+  <button class="tod-btn" type="button" data-mode-btn="sunset" aria-pressed="false">Sunset</button>
+  <button class="tod-btn" type="button" data-mode-btn="night" aria-pressed="false">Stargazing</button>
+</div>
+
+<button class="info-btn" type="button" id="btnInfo" aria-label="Map credits and data info" aria-expanded="false" aria-controls="infoPanel" aria-haspopup="dialog" title="Map Credits &amp; Data">
+  <span class="serif" aria-hidden="true">i</span>
+</button>
+
+<aside class="locations-panel" id="locationsPanel" role="region" aria-labelledby="locationsHeading" hidden>
+  <div class="locations-header">
+    <div>
+      <div class="locations-eyebrow">Sanctuary Directory</div>
+      <h2 class="locations-title serif" id="locationsHeading" tabindex="-1">All Locations</h2>
+    </div>
+    <button class="drawer-close" type="button" id="locationsClose" aria-label="Close All Locations">&times;</button>
+  </div>
+  <div class="locations-body" id="locationsList"></div>
+</aside>
+
+<aside class="drawer" id="poiDrawer" role="region" aria-labelledby="drawerTitle" hidden>
+  <div class="drawer-top">
+    <div style="display:flex;gap:11px;align-items:center;">
+      <div class="drawer-icon" id="drawerIcon" aria-hidden="true"></div>
+      <div>
+        <div class="drawer-eyebrow" id="drawerEyebrow"></div>
+        <h2 class="drawer-title serif" id="drawerTitle" tabindex="-1"></h2>
+      </div>
+    </div>
+    <button class="drawer-close" type="button" id="drawerClose" aria-label="Close">&times;</button>
+  </div>
+  <p class="drawer-desc" id="drawerDesc"></p>
+  <div class="drawer-tags" id="drawerTags"></div>
+  <div class="drawer-tour">
+    <button class="tour-btn" type="button" id="tourPrev">&larr; Prev</button>
+    <span class="tour-step" id="drawerStep">1 / 11</span>
+    <button class="tour-btn" type="button" id="tourNext">Next Stop &rarr;</button>
+  </div>
+  <div class="drawer-actions">
+    <button class="ctrl-btn" type="button" id="drawerLightBtn" style="width:100%;">View in Best Lighting</button>
+    <button class="ctrl-btn accent" type="button" id="drawerCtaBtn" style="width:100%;">Explore / Book &rarr;</button>
+  </div>
+  <button class="drawer-all-btn" type="button" id="drawerAllLocations">Browse All Locations</button>
+</aside>
+
+<aside class="info-panel" id="infoPanel" role="dialog" aria-labelledby="infoHeading" hidden>
+  <div class="info-header">
+    <div>
+      <div class="info-eyebrow">Map Credits &amp; Data</div>
+      <h2 class="info-title serif" id="infoHeading" tabindex="-1">About This Island Map</h2>
+    </div>
+    <button class="drawer-close" type="button" id="infoClose" aria-label="Close Map Credits">&times;</button>
+  </div>
+  <p class="info-intro">An illustrated 3D guide to Twin Beach Sanctuary on Pulau Sibu, Johor (Twin Beach reference 2&deg;12&prime;53&Prime;N, 104&deg;04&prime;28&Prime;E).</p>
+  <dl class="info-credits">
+    <div class="info-credit-row">
+      <dt>Island Terrain</dt>
+      <dd>
+        <a class="info-link" href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">AWS Open Data Terrain Tiles (Terrarium)</a>
+        &amp;
+        <a class="info-link" href="https://dataspace.copernicus.eu/" target="_blank" rel="noopener noreferrer">Copernicus DEM</a>
+        <span class="info-credit-org">(EU / ESA)</span>
+      </dd>
+    </div>
+    <div class="info-credit-row">
+      <dt>Shorelines &amp; Beaches</dt>
+      <dd>
+        &copy; <a class="info-link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>
+        <span class="info-credit-org">(ODbL)</span>
+        &mdash; place names, coastline relation 20405409, west beach, pier, footpaths and building references.
+        Buildings are approximate illustrations.
+        Natural shoreline and visible sand only; no ownership or resort cutoff inferred.
+      </dd>
+    </div>
+    <div class="info-credit-row">
+      <dt>Shoreline Imagery &amp; Shallows</dt>
+      <dd>
+        Contains modified
+        <a class="info-link" href="https://dataspace.copernicus.eu/data-collections/copernicus-sentinel-missions/sentinel-2" target="_blank" rel="noopener noreferrer">Copernicus Sentinel-2</a>
+        data 2024 and 2026 (10 m/px waterline and sand-width reference).
+        Reefs and shallows are stylized.
+      </dd>
+    </div>
+    <div class="info-credit-row">
+      <dt>Place References</dt>
+      <dd>
+        Village reference from
+        <a class="info-link" href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>
+        <span class="info-credit-org">(CC BY 4.0)</span>.
+        Approximate reference points only; no property boundaries inferred.
+      </dd>
+    </div>
+  </dl>
+  <p class="info-disclaimer">Illustrated resort guide &mdash; not for marine navigation.</p>
+</aside>
+
+<div class="toast" id="toast"></div>
+</div>
+
+<script src="./dist/bundle.js"></script>
+</body>
+</html>

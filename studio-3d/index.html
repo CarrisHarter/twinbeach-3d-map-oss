@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Twin Beach Sanctuary — Live 3D Studio (20 Art Styles &amp; 20 Pin Styles)</title>
+<style>
+  :root {
+    --panel: rgba(247, 242, 232, 0.95);
+    --ink: #182224;
+    --teal: #0d4f56;
+    --coral: #d96b38;
+    --border: rgba(24, 34, 36, 0.16);
+    --shadow: 0 12px 32px rgba(8, 28, 32, 0.22);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #133642; color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, .serif { font-family: Georgia, "Times New Roman", serif; }
+
+  #sceneRoot { position: fixed; inset: 0; z-index: 1; }
+  #sceneRoot canvas { display: block; width: 100%; height: 100%; outline: none; }
+
+  /* Subtle Artistic Style Overlays */
+  .style-overlay {
+    position: fixed; inset: 0; pointer-events: none; z-index: 20;
+    transition: opacity 0.25s ease; opacity: 0;
+  }
+  body[data-overlay="washi"] .style-overlay {
+    opacity: 1; mix-blend-mode: multiply;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(80,58,32,0.03) 0px, rgba(80,58,32,0.03) 1px, transparent 1px, transparent 3px),
+      radial-gradient(ellipse at center, transparent 62%, rgba(20,26,30,0.22) 100%);
+  }
+  body[data-overlay="paper"] .style-overlay {
+    opacity: 1; mix-blend-mode: multiply;
+    background-image:
+      repeating-linear-gradient(45deg, rgba(95,72,42,0.025) 0px, rgba(95,72,42,0.025) 2px, transparent 2px, transparent 6px),
+      radial-gradient(ellipse at center, transparent 58%, rgba(78,56,30,0.2) 100%);
+  }
+  body[data-overlay="tiltshift"] .style-overlay {
+    opacity: 1;
+    background: linear-gradient(to bottom, rgba(255,255,255,0.22) 0%, transparent 18%, transparent 82%, rgba(255,255,255,0.22) 100%);
+  }
+  body[data-overlay="riso"] .style-overlay {
+    opacity: 1; mix-blend-mode: multiply;
+    background-image: radial-gradient(rgba(22,48,44,0.12) 1px, transparent 1.2px);
+    background-size: 6px 6px;
+  }
+
+  /* Left Dual-Tab Studio Picker (20 Art Styles | 20 Pin Styles) */
+  .picker {
+    position: fixed; top: 14px; left: 14px; bottom: 14px; width: 292px; z-index: 35;
+    background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; overflow: hidden;
+    transition: transform 0.25s ease;
+  }
+  body.picker-collapsed .picker { transform: translateX(calc(-100% - 22px)); }
+  .picker-top { padding: 11px 12px 0; border-bottom: 1px solid var(--border); }
+  .picker-brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .picker-brand h1 { margin: 0; font-size: 14.5px; line-height: 1.15; }
+  .picker-brand a { font-size: 11px; color: var(--teal); font-weight: 700; text-decoration: none; }
+  .side-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: rgba(24,34,36,0.08); padding: 3px; border-radius: 9px; margin-bottom: 10px; }
+  .side-tab {
+    border: 0; background: transparent; padding: 6px 8px; border-radius: 7px;
+    font-size: 11.5px; font-weight: 700; color: #4f5f62; cursor: pointer;
+  }
+  .side-tab.active { background: #fff; color: var(--teal); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+
+  .side-panel { display: none; flex-direction: column; flex: 1; min-height: 0; }
+  .side-panel.active { display: flex; }
+
+  .active-banner {
+    margin: 9px 10px 6px;
+    background: rgba(13, 79, 86, 0.08); border: 1px solid rgba(13, 79, 86, 0.18);
+    border-radius: 9px; padding: 8px 10px;
+  }
+  .active-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .active-num { font-size: 11px; font-weight: 800; color: var(--coral); }
+  .active-name { font-size: 12.5px; font-weight: 700; color: var(--ink); flex: 1; line-height: 1.2; }
+  .active-meta { font-size: 10.5px; color: #4f5f62; margin-top: 3px; line-height: 1.35; }
+  .step-btns { display: flex; gap: 5px; margin-top: 7px; }
+  .sm-btn {
+    flex: 1; border: 1px solid var(--border); background: #fff; color: var(--ink);
+    border-radius: 7px; padding: 4px 7px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .sm-btn:hover { border-color: var(--teal); color: var(--teal); }
+  .sm-btn.active { background: var(--coral); border-color: var(--coral); color: #fff; }
+  .sm-btn:disabled { opacity: 0.48; cursor: not-allowed; }
+  .fam-strip {
+    display: flex; gap: 4px; flex-wrap: nowrap; overflow-x: auto; padding: 7px 10px;
+    border-bottom: 1px solid var(--border); scrollbar-width: none;
+  }
+  .fam-strip::-webkit-scrollbar { display: none; }
+  .fam-pill {
+    border: 1px solid var(--border); background: #fff; color: #4f5f62;
+    border-radius: 99px; padding: 3px 8px; font-size: 10.5px; font-weight: 700;
+    cursor: pointer; white-space: nowrap;
+  }
+  .fam-pill.active { background: var(--teal); border-color: var(--teal); color: #fff; }
+  .style-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+  .style-item {
+    border: 1px solid transparent; border-radius: 9px; padding: 7px 9px; cursor: pointer;
+    background: rgba(255,255,255,0.72); transition: all 0.14s ease;
+  }
+  .style-item:hover { background: #fff; border-color: rgba(13,79,86,0.28); }
+  .style-item.active { background: #fff; border-color: var(--coral); box-shadow: 0 3px 10px rgba(217,107,56,0.16); }
+  .si-top { display: flex; align-items: center; gap: 6px; }
+  .si-num { font-size: 10.5px; font-weight: 800; color: var(--teal); min-width: 24px; }
+  .si-name { font-size: 12px; font-weight: 700; flex: 1; line-height: 1.2; }
+  .si-desc { font-size: 10.5px; color: #5b696c; margin: 3px 0 0; line-height: 1.3; }
+  .si-star { border: 0; background: transparent; font-size: 14px; color: #9ea8a6; cursor: pointer; padding: 0 2px; }
+  .si-star.on { color: var(--coral); }
+  .si-sub { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; gap: 4px; }
+  .dots { display: flex; gap: 3px; }
+  .swatch-dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.15); }
+  .si-tag { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #677678; }
+  .si-pill { font-size: 9px; font-weight: 700; background: #e3f0ef; color: var(--teal); padding: 1px 6px; border-radius: 99px; }
+  .picker-foot { padding: 8px 10px; border-top: 1px solid var(--border); display: flex; gap: 6px; }
+
+  .drawer-fab {
+    position: fixed; top: 14px; left: 316px; z-index: 36;
+    border: 1px solid var(--border); background: var(--panel); color: var(--ink);
+    border-radius: 10px; padding: 8px 11px; font-size: 12px; font-weight: 700;
+    cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.16); transition: left 0.25s ease;
+  }
+  body.picker-collapsed .drawer-fab { left: 14px; }
+
+  /* Top-Right Toolbar */
+  .toolbar { position: fixed; top: 14px; right: 14px; z-index: 35; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .btn-group { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+  .hud-btn {
+    border: 1px solid var(--border); background: var(--panel); color: var(--ink);
+    border-radius: 9px; padding: 6px 10px; font-size: 11.5px; font-weight: 700;
+    cursor: pointer; backdrop-filter: blur(8px); box-shadow: 0 3px 10px rgba(0,0,0,0.12);
+  }
+  .hud-btn:hover { background: #fff; }
+  .hud-btn.active { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .hud-btn.primary { background: var(--coral); color: #fff; border-color: var(--coral); }
+
+  /* Bottom TOD Bar */
+  .tod-bar {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 35;
+    display: inline-flex; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 4px; gap: 4px; box-shadow: var(--shadow); backdrop-filter: blur(10px);
+  }
+  .tod-btn {
+    border: 0; background: transparent; color: var(--ink); border-radius: 8px;
+    padding: 7px 12px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .tod-btn:hover { background: rgba(13,79,86,0.1); }
+  .tod-btn.active { background: var(--teal); color: #fff; }
+
+  /* Numbered Index Legend (shown for #06) */
+  .index-legend {
+    position: fixed; left: 318px; bottom: 16px; z-index: 33;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 9px 10px; box-shadow: var(--shadow); backdrop-filter: blur(10px);
+    display: none; grid-template-columns: repeat(2, auto); gap: 3px 10px;
+    transition: left 0.25s ease;
+  }
+  body.picker-collapsed .index-legend { left: 14px; }
+  .index-legend.visible { display: grid; }
+  .leg-title { grid-column: 1 / -1; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--teal); margin-bottom: 3px; }
+  .leg-row {
+    border: 0; background: transparent; display: flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 600; color: var(--ink); cursor: pointer; padding: 2px 4px; border-radius: 5px; text-align: left;
+  }
+  .leg-row:hover, .leg-row.active { background: rgba(13,79,86,0.12); color: var(--teal); }
+  .leg-num {
+    width: 17px; height: 17px; border-radius: 50%; color: #fff; font-size: 9.5px; font-weight: 800;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+
+  /* Zoom-LOD Hint Pill (#10) */
+  .lod-hint {
+    position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%); z-index: 33;
+    background: rgba(13, 79, 86, 0.9); color: #fff; border-radius: 99px;
+    padding: 5px 12px; font-size: 11px; font-weight: 700; display: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2); pointer-events: none;
+  }
+  .lod-hint.visible { display: block; }
+
+  /* =====================================================================
+     20 BEST-PRACTICE 3D POI PIN & LABELING TECHNIQUES
+     ===================================================================== */
+  #pinLayer { position: fixed; inset: 0; z-index: 16; pointer-events: none; }
+  .poi-pin {
+    position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 5px;
+    border: 0; background: transparent; padding: 0; cursor: pointer; pointer-events: auto;
+    font-family: inherit; transform-origin: center bottom; transition: opacity 0.16s ease;
+  }
+  .poi-pin svg { width: 14px; height: 14px; display: block; }
+
+  /* Shared icon badge */
+  .pm-icon {
+    width: 26px; height: 26px; border-radius: 50%; background: var(--pc, #0d4f56); color: #fff;
+    border: 2px solid #fff; box-shadow: 0 3px 10px rgba(0,0,0,0.32);
+    display: grid; place-items: center; flex-shrink: 0; transition: transform 0.14s ease;
+  }
+  .pm-label {
+    background: rgba(255,255,255,0.95); color: #182224; border: 1px solid rgba(24,34,36,0.16);
+    border-radius: 99px; padding: 3px 9px; font-size: 11px; font-weight: 700; white-space: nowrap;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.18); transition: opacity 0.14s ease, transform 0.14s ease;
+  }
+  .poi-pin:hover .pm-icon, .poi-pin.active .pm-icon { transform: scale(1.16); }
+  .poi-pin:hover { z-index: 40 !important; }
+
+  /* Auto-collapse labels cleanly on collision */
+  .poi-pin.collapsed .pm-label,
+  .poi-pin.collapsed .pm-plaque,
+  .poi-pin.collapsed .pm-bi-label {
+    opacity: 0; pointer-events: none; transform: scale(0.92); display: none;
+  }
+  .poi-pin.collapsed:hover .pm-label,
+  .poi-pin.collapsed:hover .pm-plaque,
+  .poi-pin.collapsed:hover .pm-bi-label {
+    display: inline-flex; opacity: 1; transform: scale(1);
+  }
+
+  /* #01 SVG Icons: hover-reveal labels */
+  body[data-pin-style="pin-01-svg-icons"] .pm-label,
+  body[data-pin-style="pin-06-numbered-index"] .pm-label,
+  body[data-pin-style="pin-07-teardrop-pins"] .pm-label,
+  body[data-pin-style="pin-09-two-letter-codes"] .pm-label,
+  body[data-pin-style="pin-16-eco-leaf"] .pm-label,
+  body[data-pin-style="pin-17-resort-flags"] .pm-label {
+    opacity: 0; pointer-events: none; transform: translateX(-4px);
+  }
+  body[data-pin-style="pin-01-svg-icons"] .poi-pin:hover .pm-label,
+  body[data-pin-style="pin-01-svg-icons"] .poi-pin.active .pm-label,
+  body[data-pin-style="pin-06-numbered-index"] .poi-pin:hover .pm-label,
+  body[data-pin-style="pin-06-numbered-index"] .poi-pin.active .pm-label,
+  body[data-pin-style="pin-07-teardrop-pins"] .poi-pin:hover .pm-label,
+  body[data-pin-style="pin-07-teardrop-pins"] .poi-pin.active .pm-label,
+  body[data-pin-style="pin-09-two-letter-codes"] .poi-pin:hover .pm-label,
+  body[data-pin-style="pin-09-two-letter-codes"] .poi-pin.active .pm-label,
+  body[data-pin-style="pin-16-eco-leaf"] .poi-pin:hover .pm-label,
+  body[data-pin-style="pin-16-eco-leaf"] .poi-pin.active .pm-label,
+  body[data-pin-style="pin-17-resort-flags"] .poi-pin:hover .pm-label,
+  body[data-pin-style="pin-17-resort-flags"] .poi-pin.active .pm-label {
+    opacity: 1; transform: translateX(0);
+  }
+
+  /* #02 Frosted Glassmorphism Pills */
+  body[data-pin-style="pin-02-glass-pills"] .poi-pin {
+    background: rgba(255,255,255,0.68); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.75); border-radius: 99px;
+    padding: 2px 9px 2px 3px; box-shadow: 0 5px 16px rgba(8,28,32,0.2);
+  }
+  body[data-pin-style="pin-02-glass-pills"] .pm-icon { width: 22px; height: 22px; border: 0; box-shadow: none; }
+  body[data-pin-style="pin-02-glass-pills"] .pm-label { background: transparent; border: 0; box-shadow: none; padding: 0; }
+  body[data-pin-style="pin-02-glass-pills"] .poi-pin.collapsed { padding: 2px; }
+
+  /* #03 Architectural Leader Stems */
+  .pm-stem-wrap { display: flex; flex-direction: column; align-items: center; }
+  .pm-stem { width: 1.5px; height: 26px; background: var(--pc, #0d4f56); opacity: 0.85; }
+  .pm-ground-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pc, #0d4f56); border: 1.5px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
+  body[data-pin-style="pin-03-leader-stems"] .pm-label { border-radius: 4px; border-left: 3px solid var(--pc, #0d4f56); padding: 2px 7px; font-size: 10.5px; }
+
+  /* #04 Luxury Serif Editorial Plaques */
+  .pm-dot-anchor { width: 10px; height: 10px; border-radius: 50%; background: var(--pc, #0d4f56); border: 2px solid #f7f2e8; box-shadow: 0 2px 6px rgba(0,0,0,0.35); flex-shrink: 0; }
+  .pm-plaque {
+    display: inline-flex; flex-direction: column; text-align: left;
+    background: rgba(250,246,238,0.96); border: 1px solid rgba(24,34,36,0.28);
+    padding: 3px 9px 4px; border-radius: 3px; box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+  }
+  .pm-eyebrow { font-size: 8px; text-transform: uppercase; letter-spacing: 0.14em; font-weight: 700; color: #8b5a3c; }
+  .pm-serif-title { font-family: Georgia, serif; font-size: 12px; color: #1a2426; line-height: 1.15; white-space: nowrap; }
+
+  /* #05 Micro Dots & #20 Spotlight */
+  .pm-micro-dot {
+    width: 13px; height: 13px; border-radius: 50%; background: var(--pc, #0d4f56);
+    border: 2.5px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.38); transition: transform 0.14s ease;
+  }
+  body[data-pin-style="pin-05-micro-dots"] .pm-label,
+  body[data-pin-style="pin-20-proximity-spotlight"] .pm-label { opacity: 0; pointer-events: none; }
+  body[data-pin-style="pin-05-micro-dots"] .poi-pin:hover .pm-label,
+  body[data-pin-style="pin-05-micro-dots"] .poi-pin.active .pm-label,
+  body[data-pin-style="pin-20-proximity-spotlight"] .poi-pin.spotlight .pm-label,
+  body[data-pin-style="pin-20-proximity-spotlight"] .poi-pin:hover .pm-label { opacity: 1; }
+  .poi-pin:hover .pm-micro-dot, .poi-pin.spotlight .pm-micro-dot { transform: scale(1.25); }
+
+  /* #06 Numbered Index */
+  .pm-num {
+    width: 24px; height: 24px; border-radius: 50%; background: var(--pc, #0d4f56); color: #fff;
+    border: 2px solid #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center;
+    box-shadow: 0 3px 9px rgba(0,0,0,0.35);
+  }
+
+  /* #07 Classic Teardrop */
+  .pm-drop {
+    width: 28px; height: 28px; border-radius: 50% 50% 50% 0; background: var(--pc, #0d4f56);
+    transform: rotate(-45deg); border: 2px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+    display: grid; place-items: center; margin-bottom: 4px;
+  }
+  .pm-drop-inner { transform: rotate(45deg); color: #fff; }
+
+  /* #08 Swiss Cartographic Crosshairs */
+  .pm-cross {
+    width: 18px; height: 18px; display: grid; place-items: center; font-weight: 700; font-size: 16px;
+    color: var(--pc, #0d4f56); text-shadow: 0 0 4px rgba(255,255,255,0.95), 0 0 2px #fff;
+  }
+  .pm-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; letter-spacing: 0.08em; border-radius: 2px; border: 1px solid rgba(24,34,36,0.4); padding: 2px 6px; }
+
+  /* #09 Two-Letter Monogram Codes */
+  .pm-code {
+    min-width: 28px; height: 22px; padding: 0 6px; border-radius: 5px;
+    background: #182224; color: #fff; border: 1.5px solid var(--pc, #fff);
+    font-size: 10px; font-weight: 800; letter-spacing: 0.06em; display: grid; place-items: center;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.32);
+  }
+
+  /* #15 Interactive Hover Mini-Cards */
+  .pm-minicard {
+    position: absolute; left: 32px; bottom: 0; width: 205px; text-align: left;
+    background: rgba(250,246,238,0.98); border: 1px solid rgba(24,34,36,0.2); border-radius: 10px;
+    padding: 8px 10px; box-shadow: 0 10px 28px rgba(0,0,0,0.24);
+    display: flex; flex-direction: column; gap: 2px;
+    opacity: 0; transform: translateY(6px); pointer-events: none; transition: all 0.16s ease;
+  }
+  .pm-mc-cat { font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
+  .pm-mc-title { font-family: Georgia, serif; font-size: 13px; color: #182224; font-weight: 700; }
+  .pm-mc-desc { font-size: 10.5px; color: #4b595c; line-height: 1.3; }
+  .pm-mc-cta { font-size: 10px; font-weight: 700; color: var(--teal); margin-top: 3px; }
+  .poi-pin:hover .pm-minicard, .poi-pin.active .pm-minicard { opacity: 1; transform: translateY(0); }
+
+  /* #16 Eco-Sanctuary Leaf Badges */
+  .pm-leaf {
+    width: 28px; height: 28px; border-radius: 4px 16px 4px 16px;
+    background: #0d4f56; color: #f6f2ea; border: 2px solid #f6f2ea;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3); display: grid; place-items: center;
+  }
+
+  /* #17 Resort Wayfinding Pennants */
+  .pm-flag-wrap { position: relative; display: flex; align-items: flex-start; height: 30px; }
+  .pm-flag-pole { width: 2.5px; height: 30px; background: #4f3422; border-radius: 2px; box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
+  .pm-flag {
+    background: var(--pc, #d96b38); color: #fff; font-size: 9px; font-weight: 800;
+    padding: 3px 10px 3px 5px; clip-path: polygon(0 0, 100% 0, 82% 50%, 100% 100%, 0 100%);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+  }
+
+  /* #18 WCAG AAA High-Contrast Pills */
+  .pm-hc-pill {
+    display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 4px;
+    background: #101618; color: #fff; border: 2.5px solid #fff; border-radius: 99px;
+    box-shadow: 0 5px 14px rgba(0,0,0,0.5);
+  }
+  .pm-hc-ico { width: 24px; height: 24px; border-radius: 50%; background: var(--pc, #0d4f56); display: grid; place-items: center; }
+  .pm-hc-text { font-size: 12px; font-weight: 800; letter-spacing: 0.01em; white-space: nowrap; }
+  body[data-pin-style="pin-18-wcag-high-contrast"] .poi-pin.collapsed .pm-hc-text { display: none; }
+  body[data-pin-style="pin-18-wcag-high-contrast"] .poi-pin.collapsed .pm-hc-pill { padding: 0 3px; }
+  body[data-pin-style="pin-18-wcag-high-contrast"] .poi-pin.collapsed:hover .pm-hc-text { display: inline; }
+  body[data-pin-style="pin-18-wcag-high-contrast"] .poi-pin.collapsed:hover .pm-hc-pill { padding: 0 12px 0 4px; }
+
+  /* #19 Bilingual English + Bahasa Melayu */
+  .pm-bi-label {
+    display: inline-flex; flex-direction: column; text-align: left;
+    background: rgba(250,247,240,0.96); border: 1px solid rgba(13,79,86,0.3);
+    border-radius: 7px; padding: 3px 8px; box-shadow: 0 3px 10px rgba(0,0,0,0.22);
+  }
+  .pm-bi-label strong { font-size: 11px; line-height: 1.15; color: #182224; white-space: nowrap; }
+  .pm-bi-label em { font-size: 9.5px; font-style: italic; color: var(--teal); line-height: 1.1; white-space: nowrap; }
+
+  /* POI Info Drawer */
+  .poi-drawer {
+    position: fixed; right: 14px; bottom: 72px; z-index: 38; width: 300px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    box-shadow: var(--shadow); padding: 14px 16px;
+    transform: translateY(18px); opacity: 0; pointer-events: none; transition: all 0.2s ease;
+  }
+  .poi-drawer.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+  .drawer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+  .drawer-seal {
+    width: 32px; height: 32px; border-radius: 8px; background: var(--coral); color: #fff;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .drawer-seal svg { width: 18px; height: 18px; }
+  .drawer-cat { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--coral); }
+  .drawer-title { margin: 2px 0 0; font-size: 17px; }
+  .drawer-close { border: 1px solid var(--border); background: #fff; width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: 15px; }
+  .drawer-desc { margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: #364446; }
+  .drawer-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+  .drawer-tag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: rgba(13,79,86,0.1); color: var(--teal); }
+  .drawer-actions { display: flex; flex-direction: column; gap: 6px; }
+
+  .toast {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%) translateY(-16px);
+    background: #142224; color: #fff; padding: 8px 14px; border-radius: 99px;
+    font-size: 12px; font-weight: 700; z-index: 60; opacity: 0; pointer-events: none; transition: all 0.2s ease;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 760px) {
+    .picker { width: 248px; }
+    .drawer-fab { left: 270px; }
+    .index-legend { display: none !important; }
+    .tod-btn { padding: 6px 9px; font-size: 11px; }
+  }
+</style>
+</head>
+<body data-overlay="washi" data-pin-style="pin-14-collision-declutter">
+
+<div id="sceneRoot"></div>
+<div id="pinLayer"></div>
+<div class="style-overlay"></div>
+
+<!-- Left Dual-Tab Studio Picker -->
+<aside class="picker" id="stylePicker">
+  <div class="picker-top">
+    <div class="picker-brand">
+      <h1>Twin Beach 3D Studio</h1>
+      <a href="../index.html">&larr; Gallery</a>
+    </div>
+    <div class="side-tabs">
+      <button class="side-tab" data-side-tab="art">&#127912; Art (20)</button>
+      <button class="side-tab active" data-side-tab="pins">&#128205; Pins (20)</button>
+    </div>
+  </div>
+
+  <!-- Art Styles Panel -->
+  <div class="side-panel" id="sidePanelArt">
+    <div class="active-banner">
+      <div class="active-row">
+        <span class="active-num" id="artActiveNum">#08</span>
+        <span class="active-name" id="artActiveName">Loading…</span>
+        <button class="si-star" id="btnStarArt" title="Shortlist art style">☆</button>
+      </div>
+      <div class="active-meta" id="artActiveMeta"></div>
+      <div class="step-btns">
+        <button class="sm-btn" id="btnPrevStyle">&larr; Prev [</button>
+        <button class="sm-btn" id="btnNextStyle">Next ] &rarr;</button>
+      </div>
+    </div>
+    <div class="fam-strip" id="artFamilyStrip"></div>
+    <div class="style-list" id="artStyleList"></div>
+  </div>
+
+  <!-- Pin Styles Panel (20 Best-Practice Techniques) -->
+  <div class="side-panel active" id="sidePanelPins">
+    <div class="active-banner">
+      <div class="active-row">
+        <span class="active-num" id="pinActiveNum">#14</span>
+        <span class="active-name" id="pinActiveName">Loading…</span>
+        <button class="si-star" id="btnStarPin" title="Shortlist pin style">☆</button>
+      </div>
+      <div class="active-meta" id="pinActiveMeta"></div>
+      <div class="step-btns">
+        <button class="sm-btn" id="btnPrevPin">&larr; Prev ,</button>
+        <button class="sm-btn" id="btnNextPin">Next . &rarr;</button>
+      </div>
+    </div>
+    <div class="fam-strip" id="pinFamilyStrip"></div>
+    <div class="style-list" id="pinStyleList"></div>
+  </div>
+
+  <div class="picker-foot">
+    <button class="sm-btn active" id="btnCopyShortlist" disabled>Copy ★ Picks (0 art · 0 pin)</button>
+  </div>
+</aside>
+<button class="drawer-fab" id="btnToggleDrawer" title="Show/hide studio picker">☰ Studio</button>
+
+<!-- Top-Right Controls -->
+<div class="toolbar">
+  <div class="btn-group">
+    <button class="hud-btn primary" id="btnFocusHero">Focus Twin Beach (40 ac)</button>
+    <button class="hud-btn" id="btnFullIsland">Full Pulau Sibu</button>
+  </div>
+  <div class="btn-group">
+    <button class="hud-btn active" id="togPins">Pins</button>
+    <button class="hud-btn active" id="togReefs">Reefs</button>
+    <button class="hud-btn active" id="togContours">Contours</button>
+    <button class="hud-btn active" id="togFx">FX/Paper</button>
+  </div>
+</div>
+
+<!-- Numbered Index Legend (#06) -->
+<div class="index-legend" id="indexLegend"></div>
+
+<!-- Zoom-LOD Hint (#10) -->
+<div class="lod-hint" id="lodHint">Showing 5 macro landmarks &middot; Zoom in to reveal all 11 spots</div>
+
+<!-- Bottom TOD Bar -->
+<div class="tod-bar" role="group" aria-label="Time of day">
+  <button class="tod-btn" data-mode-btn="sunrise">&#127749; Sunrise</button>
+  <button class="tod-btn active" data-mode-btn="midday">&#9728;&#65039; Midday</button>
+  <button class="tod-btn" data-mode-btn="sunset">&#127751; Sunset</button>
+  <button class="tod-btn" data-mode-btn="night">&#10024; Stargazing</button>
+</div>
+
+<!-- POI Info Drawer -->
+<aside class="poi-drawer" id="poiDrawer">
+  <div class="drawer-head">
+    <div style="display:flex;gap:8px;align-items:center;">
+      <div class="drawer-seal" id="drawerSeal"></div>
+      <div>
+        <div class="drawer-cat" id="drawerCat"></div>
+        <h3 class="drawer-title" id="drawerTitle"></h3>
+      </div>
+    </div>
+    <button class="drawer-close" id="drawerClose">&times;</button>
+  </div>
+  <p class="drawer-desc" id="drawerDesc"></p>
+  <div class="drawer-tags" id="drawerTags"></div>
+  <div class="drawer-actions">
+    <button class="hud-btn" id="drawerLightBtn">View in Best Lighting</button>
+    <button class="hud-btn primary" id="drawerActionBtn">Explore / Book on Website &rarr;</button>
+  </div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script src="./dist/bundle.js"></script>
+</body>
+</html>
